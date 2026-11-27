@@ -1,0 +1,25 @@
+# Dependencies & Build Outputs
+node_modules/
+dist/
+.env
+
+# OS & Python Caches
+.DS_Store
+__pycache__/
+*.pyc
+*.pyo
+.ipynb_checkpoints/
+
+# Datasets & Audio Files (Keep heavy data off Git)
+Data/
+*.wav
+*.mp3
+*.m4a
+*.ogg
+*.zip
+
+# Model Weights & Training Checkpoints
+finetune/saved_whisper_lora/
+*.safetensors
+*.bin
+*.pt
