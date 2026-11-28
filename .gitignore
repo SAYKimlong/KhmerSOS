@@ -12,6 +12,7 @@ __pycache__/
 
 # Datasets & Audio Files (Keep heavy data off Git)
 Data/
+Olddata/
 *.wav
 *.mp3
 *.m4a
