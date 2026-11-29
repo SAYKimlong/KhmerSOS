@@ -32,7 +32,7 @@ plt.rcParams.update({
 })
 
 METHODS = [("base", "Base\n(no training)", BLUE), ("lora", "LoRA", ORANGE),
-           ("full", "Full\nfine-tune", AQUA), ("lora_replay", "LoRA +\nreplay fix", YELLOW)]
+           ("lora_replay", "LoRA +\nreplay fix", YELLOW)]
 
 
 def load(m):
@@ -180,7 +180,7 @@ def comparison():
     fig, axes = plt.subplots(1, 3, figsize=(13, 4.6))
     for ax, (title, better, ymax, f) in zip(axes, panels):
         bar_panel(ax, [(lab, col, get(m, f)) for m, lab, col in METHODS], title, None, ymax, better)
-    fig.suptitle("Base vs. LoRA vs. full fine-tuning vs. LoRA + replay fix (all trained on the same 60 emergency sentences)", x=0.01, ha="left",
+    fig.suptitle("Base vs. LoRA vs. LoRA + replay fix (all trained on the same 60 emergency sentences)", x=0.01, ha="left",
                  fontsize=12, fontweight="bold", color=INK)
     fig.tight_layout(rect=(0, 0, 1, 0.95))
     fig.savefig(OUT / "fig4_model_comparison.png", dpi=200, bbox_inches="tight")

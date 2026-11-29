@@ -8,7 +8,6 @@ repeated for `seanghay/whisper-small-khmer-v2` so both models can be compared fa
 | `base` | How good is Seanghay with no training? |
 | `lora` | Does LoRA training on 60 sentences help on 15 sentences it never heard? |
 | `lora_replay` | Does the "replay" fix (general Khmer mixed in, gentler training) stop it forgetting normal Khmer? |
-| `full` (optional) | Is full fine-tuning (every weight) better or worse than LoRA? |
 
 Every run also does the **FLEURS forgetting check** (general Khmer speech) automatically.
 
@@ -37,7 +36,7 @@ The 60/15 split is rebuilt automatically from `heldout_split_info.json`, so it i
 
 **FLEURS (general Khmer speech, downloads to `../external/fleurs_km/`):**
 ```bash
-python finetune/experiments/download_fleurs.py --only test   # ~0.6 GB, enough for base / lora / full
+python finetune/experiments/download_fleurs.py --only test   # ~0.6 GB, enough for base / lora
 python finetune/experiments/download_fleurs.py               # test + train, ~2.3 GB, needed for lora_replay
 ```
 
@@ -53,8 +52,6 @@ M=seanghay/whisper-small-khmer-v2
 caffeinate -i python finetune/experiments/run_heldout_experiment.py --method base        --model-id $M --batch 4
 caffeinate -i python finetune/experiments/run_heldout_experiment.py --method lora        --model-id $M --batch 4
 caffeinate -i python finetune/experiments/run_heldout_experiment.py --method lora_replay --model-id $M --batch 4 --epochs 2 --replay-n 1000
-# optional, needs a lot of memory (16 GB+), skip if short on time:
-caffeinate -i python finetune/experiments/run_heldout_experiment.py --method full        --model-id $M --batch 2
 ```
 
 - `--batch 4` keeps memory low. Gradient accumulation keeps the effective batch at 16, the same as Sengtha.
@@ -62,7 +59,6 @@ caffeinate -i python finetune/experiments/run_heldout_experiment.py --method ful
 - Rough time on an Apple-silicon Mac (Seanghay is 3.4x bigger than Sengtha):
   - `base`: ~30–60 min
   - `lora` / `lora_replay`: ~1.5–2.5 h each
-  - `full`: 2–4 h
 - Quick test first (2 minutes) to check everything works:
   `python finetune/experiments/run_heldout_experiment.py --method lora --model-id $M --batch 4 --max-steps 5 --heldout-n 10 --fleurs-n 5`
   (then delete `finetune/results/heldout_seanghay/` before the real runs).
@@ -71,7 +67,7 @@ caffeinate -i python finetune/experiments/run_heldout_experiment.py --method ful
 
 Needs Node.js (`npm install` in KhmerSOS once):
 ```bash
-for m in base lora lora_replay full; do
+for m in base lora lora_replay; do
   npx tsx finetune/experiments/eval_app_matcher.ts \
      finetune/results/heldout_seanghay/predictions_$m.jsonl finetune/results/heldout_seanghay/metrics_$m.json
 done

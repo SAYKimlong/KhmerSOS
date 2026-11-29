@@ -66,7 +66,7 @@ The app captures live audio from the passenger's microphone, monitors for spoken
 │   ├── generate_voxpocket_*.ipynb # VoxPocket TTS dataset generation (Colab)
 │   ├── test_voxpocket.py          # VoxPocket voice/emotion test script
 │   ├── app_model/                 # Final LoRA + replay adapter used by the app (8.7 MB)
-│   ├── experiments/               # Held-out split, LoRA vs full, FLEURS forgetting check, replay fix
+│   ├── experiments/               # Held-out split, LoRA vs LoRA + replay, FLEURS forgetting check
 │   ├── results/                   # Metrics JSON + charts for each trained model
 │   └── archive/                   # Superseded scripts and notebooks (kept for history)
 ├── Report/                        # Course progress report

@@ -1,12 +1,11 @@
 """
-KhmerSOS - Held-out sentence experiment: Base vs LoRA vs Full fine-tuning
-=========================================================================
+KhmerSOS - Held-out sentence experiment: Base vs LoRA vs LoRA + replay
+=====================================================================
 1. Trains on 60 of the 75 unique sentences (Data/sos_voice/train_split.jsonl) and evaluates on
    the 15 sentences the model has NEVER seen (Data/sos_voice/heldout_split.jsonl).
-2. Compares three methods under identical conditions (same data, steps, batch size, decoding):
+2. Compares the methods under identical conditions (same data, steps, batch size, decoding):
      base  - sengtha/whisper-base-khmer, no training
      lora  - LoRA adapters (r=16, alpha=32, attention + FFN), lr 1.5e-4  (same as the notebooks)
-     full  - full fine-tuning of every weight, lr 1e-5 (standard Whisper full-FT learning rate)
      lora_replay - fix for forgetting: same LoRA, but lr 5e-5 and general Khmer clips from the FLEURS
                    TRAIN split mixed into training ("replay"). Run with --epochs 2.
 3. Forgetting check: CER on general Khmer speech (Google FLEURS km_kh test set) before/after.
@@ -14,7 +13,6 @@ KhmerSOS - Held-out sentence experiment: Base vs LoRA vs Full fine-tuning
 Usage (from the KhmerSOS folder):
     python finetune/experiments/run_heldout_experiment.py --method base
     python finetune/experiments/run_heldout_experiment.py --method lora
-    python finetune/experiments/run_heldout_experiment.py --method full
     python finetune/experiments/run_heldout_experiment.py --method lora_replay --epochs 2 --replay-n 1000
 Options: --fleurs-dir PATH (folder with test.tsv + test/*.wav), --fleurs-n 150, --epochs 4
 Outputs: finetune/results/heldout/metrics_<method>.json and predictions_<method>.jsonl
@@ -41,7 +39,7 @@ DATA = ROOT / "Data" / "sos_voice"
 DEFAULT_MODEL = "sengtha/whisper-base-khmer"
 
 ap = argparse.ArgumentParser()
-ap.add_argument("--method", choices=["base", "lora", "full", "lora_replay"], required=True)
+ap.add_argument("--method", choices=["base", "lora", "lora_replay"], required=True)
 ap.add_argument("--model-id", default=DEFAULT_MODEL,
                 help="e.g. seanghay/whisper-small-khmer-v2 (results go to finetune/results/heldout_seanghay/)")
 ap.add_argument("--batch", type=int, default=8, help="clips per step; gradient accumulation keeps 16 per update")
@@ -186,25 +184,14 @@ class Collator:
 # ---------------------------------------------------------------- training
 train_info = {"trainable_params": 0, "total_params": sum(p.numel() for p in model.parameters()), "train_minutes": 0.0}
 if args.fleurs_only and args.method != "base":
-    saved = Path(args.model_dir) / f"model_{args.method}"
-    if args.method.startswith("lora"):
-        from peft import PeftModel
-        model = PeftModel.from_pretrained(model, str(saved))
-    else:
-        model = WhisperForConditionalGeneration.from_pretrained(str(saved))
-        for cfg in (model.config, model.generation_config):
-            cfg.forced_decoder_ids = forced
-            cfg.suppress_tokens = []
+    from peft import PeftModel
+    model = PeftModel.from_pretrained(model, str(Path(args.model_dir) / f"model_{args.method}"))
 elif args.method != "base":
     model.config.use_cache = False
-    if args.method.startswith("lora"):
-        model.enable_input_require_grads()
-        model = get_peft_model(model, LoraConfig(r=16, lora_alpha=32, lora_dropout=0.05, bias="none", task_type=None,
-                                                 target_modules=["q_proj", "k_proj", "v_proj", "out_proj", "fc1", "fc2"]))
-        lr = 5e-5 if args.method == "lora_replay" else 1.5e-4
-    else:
-        lr = 1e-5
-    lr = args.lr or lr
+    model.enable_input_require_grads()
+    model = get_peft_model(model, LoraConfig(r=16, lora_alpha=32, lora_dropout=0.05, bias="none", task_type=None,
+                                             target_modules=["q_proj", "k_proj", "v_proj", "out_proj", "fc1", "fc2"]))
+    lr = args.lr or (5e-5 if args.method == "lora_replay" else 1.5e-4)
     replay = []
     if args.method == "lora_replay":
         # FLEURS TRAIN clips only; any sentence that also appears in the FLEURS TEST check is excluded.
@@ -227,7 +214,7 @@ elif args.method != "base":
         gradient_accumulation_steps=max(1, 16 // args.batch), per_device_eval_batch_size=args.batch, learning_rate=lr, lr_scheduler_type="cosine",
         warmup_steps=75, weight_decay=0.01, num_train_epochs=args.epochs, max_steps=args.max_steps,
         fp16=(DEVICE == "cuda"), gradient_checkpointing=True,
-        gradient_checkpointing_kwargs={"use_reentrant": False},  # required for full fine-tuning of Whisper
+        gradient_checkpointing_kwargs={"use_reentrant": False},
         # Held-out LOSS is logged every 100 steps only to draw an over-fitting curve. It is NOT used to pick
         # a checkpoint (no early stopping / best-model selection), so the held-out test stays untouched.
         eval_strategy="no" if args.final else "steps", eval_steps=100, prediction_loss_only=True, save_strategy="no",
