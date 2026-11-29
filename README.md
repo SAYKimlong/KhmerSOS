@@ -40,18 +40,36 @@ The app captures live audio from the passenger's microphone, monitors for spoken
 ## Project Structure
 
 ```
-├── database.json          # Structured Khmer emergency keyword & hotline database
-├── app.js                 # Core engine (Web Audio, Speech API, Normalizer, State Machine)
-├── index.html             # Application entry point with responsive meta & Khmer fonts
+├── index.html                     # Application entry point with responsive meta & Khmer fonts
 ├── src/
-│   ├── App.tsx            # Full interactive React application
-│   ├── main.tsx           # React DOM root
-│   └── index.css          # Tailwind CSS and pulse animations
+│   ├── main.tsx                   # React DOM root
+│   ├── App.tsx                    # App state: mic, speech recognition, GPS, countdown, dispatch
+│   ├── sos-engine.ts              # Khmer emergency phrase database, text normalizer, intent matcher, alarm
+│   ├── types.ts                   # Shared TypeScript types
+│   ├── index.css                  # Tailwind CSS, Leaflet map, and pulse animations
+│   └── components/
+│       ├── NavigationBar.tsx      # Layout switcher
+│       ├── PassengerShieldView.tsx  # Layout 1: minimalist mobile-first view
+│       ├── CommandCenterView.tsx    # Layout 2: segmented-tab dashboard
+│       └── TransitHudView.tsx       # Layout 3: interactive map HUD
 ├── public/
-│   ├── database.json      # Static accessible database
-│   └── app.js             # Standalone client script
-└── README.md              # Documentation & testing guide
+│   └── database.json              # Static Khmer emergency keyword & hotline database
+├── finetune/                      # Whisper LoRA fine-tuning (speech-to-text model)
+│   ├── train_sengtha.ipynb        # Fine-tune + benchmark sengtha/whisper-base-khmer
+│   ├── train_seanghay_small.ipynb # Same pipeline for seanghay/whisper-small-khmer-v2
+│   ├── requirements.txt           # Python dependencies for the notebooks
+│   ├── augment_tuktuk_noise.py    # Synthetic tuk-tuk engine/road noise augmentation
+│   ├── structure_training_data.py # Builds the train/val/test JSONL manifests
+│   ├── generate_voxpocket_*.ipynb # VoxPocket TTS dataset generation (Colab)
+│   ├── test_voxpocket.py          # VoxPocket voice/emotion test script
+│   ├── results/                   # Metrics JSON + charts for each trained model
+│   └── archive/                   # Superseded scripts and notebooks (kept for history)
+├── Report/                        # Course progress report
+└── README.md                      # Documentation & testing guide
 ```
+
+The dataset (`Data/sos_voice/` with `audio/`, `audio_noisy/`, `train.jsonl`, `val.jsonl`) and trained
+LoRA weights (`finetune/saved_lora_*`) are git-ignored; place `Data/` in the project root to run the notebooks.
 
 ---
 

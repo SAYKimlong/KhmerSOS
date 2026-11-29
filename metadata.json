@@ -1,6 +1,9 @@
 {
   "name": "Phnom Penh Transit SOS",
   "description": "Emergency voice-activated SOS safety web app for transit passengers with real-time Khmer speech recognition, GPS tracking, and safety interlock.",
-  "requestFramePermissions": ["microphone", "geolocation"],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+  "requestFramePermissions": [
+    "microphone",
+    "geolocation"
+  ],
+  "majorCapabilities": []
 }

@@ -21,6 +21,8 @@ Olddata/
 
 # Model Weights & Training Checkpoints
 finetune/saved_whisper_lora/
+finetune/saved_lora_*/
+finetune/runs/
 *.safetensors
 *.bin
 *.pt
