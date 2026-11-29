@@ -13,6 +13,8 @@ export interface EmergencyEntry {
   action_hotline: string;
   action_agency: string;
   keywords: string[];
+  /** Generic distress cry (e.g. ជួយផង): raises the alarm, but a more specific match decides the hotline. */
+  generic?: boolean;
 }
 
 export const EMERGENCY_HOTLINES = {
@@ -21,7 +23,18 @@ export const EMERGENCY_HOTLINES = {
   FIRE: { number: '118', name: 'Fire & Rescue (ពន្លត់អគ្គីភ័យ)', category: 'Fire/Accident' }
 };
 
+/**
+ * Emergency phrase database.
+ *
+ * Matching rules (see matchEmergencyIntent):
+ *  - Keywords are multi-word PHRASES, not single common words. Words like ជួយ (help/please),
+ *    ឈប់ (stop), ភ្លើង (fire/light), ពេទ្យ (doctor) and ប៉ូលីស (police) appear constantly in
+ *    normal tuk-tuk conversation, so they only count inside an emergency phrase.
+ *  - Entries marked `generic` (e.g. ជួយផង "help!") raise the alarm on their own, but any more
+ *    specific match in the same sentence decides the hotline ("ភ្លើងឆេះ ជួយផង" -> Fire 118).
+ */
 export const DEFAULT_DATABASE: EmergencyEntry[] = [
+  // ---------------- Generic distress (decide the hotline only when nothing more specific matches)
   {
     id: "SEC-001",
     category: "Security",
@@ -32,7 +45,8 @@ export const DEFAULT_DATABASE: EmergencyEntry[] = [
     english: "Help me!",
     action_hotline: "117",
     action_agency: "National Police Hotline (117)",
-    keywords: ["ជួយផង", "ជួយ", "chooy phong", "chouy phong", "chooy", "chouy", "help", "help me", "sos", "save me", "save"]
+    generic: true,
+    keywords: ["ជួយផង", "ជួយខ្ញុំផង", "chooy phong", "chouy phong", "help me", "sos", "save me"]
   },
   {
     id: "SEC-002",
@@ -44,187 +58,8 @@ export const DEFAULT_DATABASE: EmergencyEntry[] = [
     english: "Please help me!",
     action_hotline: "117",
     action_agency: "National Police Hotline (117)",
-    keywords: ["ជួយខ្ញុំផង", "ជួយខ្ញុំ", "chooy khnhom phong", "chouy khnom phong", "chooy khnom"]
-  },
-  {
-    id: "SEC-003",
-    category: "Security",
-    intent: "Robbery / Theft",
-    severity: "CRITICAL",
-    khmer: "ចោរ",
-    transliteration: "Chor",
-    english: "Thief / Robber!",
-    action_hotline: "117",
-    action_agency: "National Police Hotline (117)",
-    keywords: ["ចោរ", "chor", "chao", "thief", "robber", "robbery", "steal", "stealing"]
-  },
-  {
-    id: "SEC-004",
-    category: "Security",
-    intent: "Armed Robbery",
-    severity: "CRITICAL",
-    khmer: "ចោរប្លន់",
-    transliteration: "Chor blon",
-    english: "Armed robbery!",
-    action_hotline: "117",
-    action_agency: "National Police Hotline (117)",
-    keywords: ["ចោរប្លន់", "ប្លន់", "chor blon", "blon", "robbery", "mugging"]
-  },
-  {
-    id: "SEC-005",
-    category: "Security",
-    intent: "Forced Transit Stop",
-    severity: "HIGH",
-    khmer: "ឈប់ភ្លាម",
-    transliteration: "Chhop phliem",
-    english: "Stop immediately! Let me out!",
-    action_hotline: "117",
-    action_agency: "National Police Hotline (117)",
-    keywords: ["ឈប់ភ្លាម", "ឈប់", "chhop phliem", "chhub phleam", "chhop", "stop", "let me out", "stop here"]
-  },
-  {
-    id: "SEC-006",
-    category: "Security",
-    intent: "Harassment / Assault",
-    severity: "CRITICAL",
-    khmer: "កុំប៉ះខ្ញុំ",
-    transliteration: "Kom pah khnhom",
-    english: "Don't touch me! Stay away!",
-    action_hotline: "117",
-    action_agency: "National Police Hotline (117)",
-    keywords: ["កុំប៉ះខ្ញុំ", "កុំប៉ះ", "kom pah khnhom", "kom pah", "don't touch", "dont touch", "stay away", "attack"]
-  },
-  {
-    id: "SEC-007",
-    category: "Security",
-    intent: "Kidnapping / Abduction",
-    severity: "CRITICAL",
-    khmer: "ចាប់ជំរិត",
-    transliteration: "Chap chomrit",
-    english: "Kidnapping / Hostage!",
-    action_hotline: "117",
-    action_agency: "National Police Hotline (117)",
-    keywords: ["ចាប់ជំរិត", "chap chomrit", "kidnap", "kidnapping", "hostage", "abduction"]
-  },
-  {
-    id: "SEC-008",
-    category: "Security",
-    intent: "Police Request",
-    severity: "HIGH",
-    khmer: "ប៉ូលីស",
-    transliteration: "Polis",
-    english: "Police!",
-    action_hotline: "117",
-    action_agency: "National Police Hotline (117)",
-    keywords: ["ប៉ូលីស", "នគរបាល", "polis", "police", "nokorbal", "cop", "cops"]
-  },
-  {
-    id: "MED-001",
-    category: "Medical",
-    intent: "Emergency Medical",
-    severity: "CRITICAL",
-    khmer: "ពេទ្យបន្ទាន់",
-    transliteration: "Peth bantoan",
-    english: "Emergency Doctor / Medical Emergency!",
-    action_hotline: "119",
-    action_agency: "SAMU Emergency Ambulance (119)",
-    keywords: ["ពេទ្យបន្ទាន់", "ពេទ្យ", "peth bantoan", "peth", "pet", "medical", "ambulance", "doctor", "hospital"]
-  },
-  {
-    id: "MED-002",
-    category: "Medical",
-    intent: "Ambulance Request",
-    severity: "CRITICAL",
-    khmer: "ឡានពេទ្យ",
-    transliteration: "Lan peth",
-    english: "Call an ambulance!",
-    action_hotline: "119",
-    action_agency: "SAMU Emergency Ambulance (119)",
-    keywords: ["ឡានពេទ្យ", "lan peth", "lan pet", "ambulance", "call ambulance"]
-  },
-  {
-    id: "MED-003",
-    category: "Medical",
-    intent: "Life Rescue",
-    severity: "CRITICAL",
-    khmer: "ជួយសង្គ្រោះ",
-    transliteration: "Chooy songkrouh",
-    english: "Rescue / Save lives!",
-    action_hotline: "119",
-    action_agency: "SAMU Emergency Ambulance (119)",
-    keywords: ["ជួយសង្គ្រោះ", "សង្គ្រោះ", "chooy songkrouh", "songkrouh", "rescue", "save life"]
-  },
-  {
-    id: "MED-004",
-    category: "Medical",
-    intent: "Unconscious Passenger",
-    severity: "HIGH",
-    khmer: "សន្លប់",
-    transliteration: "Sanlob",
-    english: "Unconscious / Fainted!",
-    action_hotline: "119",
-    action_agency: "SAMU Emergency Ambulance (119)",
-    keywords: ["សន្លប់", "sanlob", "fainted", "unconscious", "collapse", "passed out"]
-  },
-  {
-    id: "MED-005",
-    category: "Medical",
-    intent: "Severe Bleeding",
-    severity: "CRITICAL",
-    khmer: "ហូរឈាម",
-    transliteration: "Hor cheam",
-    english: "Severe bleeding!",
-    action_hotline: "119",
-    action_agency: "SAMU Emergency Ambulance (119)",
-    keywords: ["ហូរឈាម", "ឈាម", "hor cheam", "cheam", "bleeding", "blood"]
-  },
-  {
-    id: "FIRE-001",
-    category: "Fire/Accident",
-    intent: "Fire Outbreak",
-    severity: "CRITICAL",
-    khmer: "ភ្លើងឆេះ",
-    transliteration: "Phleung cheh",
-    english: "Fire burning!",
-    action_hotline: "118",
-    action_agency: "Fire & Rescue (118)",
-    keywords: ["ភ្លើងឆេះ", "ភ្លើង", "ឆេះ", "phleung cheh", "phleung", "fire", "smoke", "burning"]
-  },
-  {
-    id: "FIRE-002",
-    category: "Fire/Accident",
-    intent: "Traffic Collision",
-    severity: "CRITICAL",
-    khmer: "បុកឡាន",
-    transliteration: "Bok lan",
-    english: "Car crash / Traffic accident!",
-    action_hotline: "118",
-    action_agency: "Fire & Rescue / Police (118/117)",
-    keywords: ["បុកឡាន", "បុក", "bok lan", "accident", "crash", "car crash", "collision"]
-  },
-  {
-    id: "FIRE-003",
-    category: "Fire/Accident",
-    intent: "Vehicle Rollover",
-    severity: "CRITICAL",
-    khmer: "ក្រឡាប់ឡាន",
-    transliteration: "Krolap lan",
-    english: "Vehicle rolled over / trapped!",
-    action_hotline: "118",
-    action_agency: "Fire & Rescue (118)",
-    keywords: ["ក្រឡាប់ឡាន", "krolap lan", "rollover", "overturn", "trapped"]
-  },
-  {
-    id: "FIRE-004",
-    category: "Fire/Accident",
-    intent: "Explosion",
-    severity: "CRITICAL",
-    khmer: "ផ្ទុះ",
-    transliteration: "Phtuh",
-    english: "Explosion / Gas leak!",
-    action_hotline: "118",
-    action_agency: "Fire & Rescue (118)",
-    keywords: ["ផ្ទុះ", "phtuh", "explosion", "explode", "gas leak", "blast"]
+    generic: true,
+    keywords: ["ជួយខ្ញុំផង", "ជួយផងលោក", "ជួយផងអ្នក", "chooy khnhom phong", "chouy khnom phong"]
   },
   {
     id: "GEN-001",
@@ -236,9 +71,321 @@ export const DEFAULT_DATABASE: EmergencyEntry[] = [
     english: "Emergency / Immediate danger!",
     action_hotline: "117",
     action_agency: "Phnom Penh Joint Emergency Dispatch (117)",
-    keywords: ["គ្រោះអាសន្ន", "អាសន្ន", "គ្រោះថ្នាក់", "emergency", "danger", "urgent", "sos", "mayday"]
+    generic: true,
+    keywords: ["គ្រោះអាសន្ន", "emergency", "danger", "mayday"]
+  },
+
+  // ---------------- Security / Police (117)
+  {
+    id: "SEC-003",
+    category: "Security",
+    intent: "Robbery / Theft",
+    severity: "CRITICAL",
+    khmer: "ចោរ",
+    transliteration: "Chor",
+    english: "Thief / Robber!",
+    action_hotline: "117",
+    action_agency: "National Police Hotline (117)",
+    keywords: ["ចោរ", "ចោរឆក់", "ឆក់កាបូប", "ឆក់ទូរស័ព្ទ", "thief", "robber", "stealing"]
+  },
+  {
+    id: "SEC-004",
+    category: "Security",
+    intent: "Armed Robbery",
+    severity: "CRITICAL",
+    khmer: "ចោរប្លន់",
+    transliteration: "Chor blon",
+    english: "Armed robbery!",
+    action_hotline: "117",
+    action_agency: "National Police Hotline (117)",
+    keywords: ["ចោរប្លន់", "ប្លន់", "chor blon", "robbery", "mugging"]
+  },
+  {
+    id: "SEC-009",
+    category: "Security",
+    intent: "Weapon Threat",
+    severity: "CRITICAL",
+    khmer: "កាំភ្លើង",
+    transliteration: "Kamphleung",
+    english: "Gun! / Weapon threat!",
+    action_hotline: "117",
+    action_agency: "National Police Hotline (117)",
+    keywords: ["កាំភ្លើង", "កាំបិត", "គំរាម", "ចាក់គ្នា", "ដេញវាយ", "វាយខ្ញុំ", "gun", "knife", "weapon"]
+  },
+  {
+    id: "SEC-005",
+    category: "Security",
+    intent: "Forced Transit Stop",
+    severity: "HIGH",
+    khmer: "ឈប់ភ្លាម",
+    transliteration: "Chhop phliem",
+    english: "Stop immediately! Let me out!",
+    action_hotline: "117",
+    action_agency: "National Police Hotline (117)",
+    keywords: ["ឈប់ភ្លាម", "ឈប់ឡានភ្លាម", "ឈប់ឥឡូវនេះ", "មិនព្រមឈប់", "ឱ្យខ្ញុំចុះភ្លាម", "បើកទ្វារឱ្យខ្ញុំចុះ",
+      "មិនឱ្យខ្ញុំចុះ", "មិនព្រមឱ្យខ្ញុំចុះ", "ចាក់សោទ្វារ", "chhop phliem", "chhub phleam", "let me out"]
+  },
+  {
+    id: "SEC-010",
+    category: "Security",
+    intent: "Wrong Route / Abduction Risk",
+    severity: "CRITICAL",
+    khmer: "ខុសផ្លូវហើយ",
+    transliteration: "Khos phlov haey",
+    english: "Wrong route! Where are you taking me?",
+    action_hotline: "117",
+    action_agency: "National Police Hotline (117)",
+    keywords: ["ខុសផ្លូវ", "ខុសទិសដៅ", "បើកទៅណា", "នាំខ្ញុំទៅណា", "មិនមែនផ្លូវនេះ", "ផ្លូវងងឹត", "wrong way", "wrong route"]
+  },
+  {
+    id: "SEC-011",
+    category: "Security",
+    intent: "Dangerous Driver",
+    severity: "HIGH",
+    khmer: "បើកលឿនពេក",
+    transliteration: "Baek luen pek",
+    english: "Driving too fast / drunk driver!",
+    action_hotline: "117",
+    action_agency: "National Police Hotline (117)",
+    keywords: ["បើកលឿនពេក", "ស្រវឹង", "ខ្ញុំភ័យណាស់", "drunk driver"]
+  },
+  {
+    id: "SEC-006",
+    category: "Security",
+    intent: "Harassment / Assault",
+    severity: "CRITICAL",
+    khmer: "កុំប៉ះខ្ញុំ",
+    transliteration: "Kom pah khnhom",
+    english: "Don't touch me! Stay away!",
+    action_hotline: "117",
+    action_agency: "National Police Hotline (117)",
+    keywords: ["កុំប៉ះខ្ញុំ", "លែងខ្ញុំ", "កុំចូលជិត", "kom pah khnhom", "don't touch me", "dont touch me", "stay away"]
+  },
+  {
+    id: "SEC-007",
+    category: "Security",
+    intent: "Kidnapping / Abduction",
+    severity: "CRITICAL",
+    khmer: "ចាប់ជំរិត",
+    transliteration: "Chap chomrit",
+    english: "Kidnapping / Hostage!",
+    action_hotline: "117",
+    action_agency: "National Police Hotline (117)",
+    keywords: ["ចាប់ជំរិត", "ជំរិត", "ចាប់ពង្រត់", "ពង្រត់", "chap chomrit", "kidnap", "kidnapping", "hostage", "abduction"]
+  },
+  {
+    id: "SEC-008",
+    category: "Security",
+    intent: "Police Request",
+    severity: "HIGH",
+    khmer: "ហៅប៉ូលីស",
+    transliteration: "Hav polis",
+    english: "Call the police!",
+    action_hotline: "117",
+    action_agency: "National Police Hotline (117)",
+    keywords: ["ហៅប៉ូលីស", "រកប៉ូលីស", "ប៉ូលីសជួយ", "ហៅនគរបាល", "នគរបាលមក", "១១៧", "call the police", "call police"]
+  },
+
+  // ---------------- Medical / Ambulance (119)
+  {
+    id: "MED-001",
+    category: "Medical",
+    intent: "Emergency Medical",
+    severity: "CRITICAL",
+    khmer: "ពេទ្យបន្ទាន់",
+    transliteration: "Peth bantoan",
+    english: "Emergency Doctor / Medical Emergency!",
+    action_hotline: "119",
+    action_agency: "SAMU Emergency Ambulance (119)",
+    keywords: ["ពេទ្យបន្ទាន់", "នាំទៅពេទ្យ", "បញ្ជូនទៅពេទ្យ", "ជូនទៅមន្ទីរពេទ្យ", "peth bantoan", "medical emergency"]
+  },
+  {
+    id: "MED-002",
+    category: "Medical",
+    intent: "Ambulance Request",
+    severity: "CRITICAL",
+    khmer: "ឡានពេទ្យ",
+    transliteration: "Lan peth",
+    english: "Call an ambulance!",
+    action_hotline: "119",
+    action_agency: "SAMU Emergency Ambulance (119)",
+    keywords: ["ឡានពេទ្យ", "សង្គ្រោះបន្ទាន់", "១១៩", "lan peth", "lan pet", "ambulance"]
+  },
+  {
+    id: "MED-003",
+    category: "Medical",
+    intent: "Life Rescue",
+    severity: "CRITICAL",
+    khmer: "ជួយសង្គ្រោះ",
+    transliteration: "Chooy songkrouh",
+    english: "Rescue / Save lives!",
+    action_hotline: "119",
+    action_agency: "SAMU Emergency Ambulance (119)",
+    keywords: ["ជួយសង្គ្រោះ", "chooy songkrouh", "rescue"]
+  },
+  {
+    id: "MED-004",
+    category: "Medical",
+    intent: "Unconscious Passenger",
+    severity: "HIGH",
+    khmer: "សន្លប់",
+    transliteration: "Sanlob",
+    english: "Unconscious / Fainted!",
+    action_hotline: "119",
+    action_agency: "SAMU Emergency Ambulance (119)",
+    keywords: ["សន្លប់", "បាត់ស្មារតី", "sanlob", "fainted", "unconscious", "passed out"]
+  },
+  {
+    id: "MED-005",
+    category: "Medical",
+    intent: "Severe Bleeding",
+    severity: "CRITICAL",
+    khmer: "ហូរឈាម",
+    transliteration: "Hor cheam",
+    english: "Severe bleeding!",
+    action_hotline: "119",
+    action_agency: "SAMU Emergency Ambulance (119)",
+    keywords: ["ហូរឈាម", "ឃាត់ឈាម", "ឈាមច្រើន", "សរសៃឈាម", "hor cheam", "bleeding"]
+  },
+  {
+    id: "MED-006",
+    category: "Medical",
+    intent: "Breathing / Cardiac Emergency",
+    severity: "CRITICAL",
+    khmer: "គាំងបេះដូង",
+    transliteration: "Koang besdaung",
+    english: "Heart attack / Can't breathe!",
+    action_hotline: "119",
+    action_agency: "SAMU Emergency Ambulance (119)",
+    keywords: ["គាំងបេះដូង", "ចលនាបេះដូង", "ពិបាកដកដង្ហើម", "ដកដង្ហើមមិនចេញ", "អត់ដកដង្ហើម", "heart attack", "can't breathe", "cant breathe"]
+  },
+  {
+    id: "MED-007",
+    category: "Medical",
+    intent: "Childbirth / Labor",
+    severity: "CRITICAL",
+    khmer: "សម្រាលកូន",
+    transliteration: "Samral kon",
+    english: "Giving birth / Water broke!",
+    action_hotline: "119",
+    action_agency: "SAMU Emergency Ambulance (119)",
+    keywords: ["សម្រាលកូន", "ទឹកភ្លោះ", "giving birth", "in labor"]
+  },
+  {
+    id: "MED-008",
+    category: "Medical",
+    intent: "Seizure / Poisoning",
+    severity: "CRITICAL",
+    khmer: "ប្រកាច់",
+    transliteration: "Brakach",
+    english: "Seizure / Poisoning!",
+    action_hotline: "119",
+    action_agency: "SAMU Emergency Ambulance (119)",
+    keywords: ["ប្រកាច់", "ពុលថ្នាំ", "ពុលអាហារ", "seizure", "poisoning", "overdose"]
+  },
+  {
+    id: "MED-009",
+    category: "Medical",
+    intent: "Injury / Fracture",
+    severity: "HIGH",
+    khmer: "បាក់ជើង",
+    transliteration: "Bak cheung",
+    english: "Broken bone / Seriously injured!",
+    action_hotline: "119",
+    action_agency: "SAMU Emergency Ambulance (119)",
+    keywords: ["បាក់ជើង", "បាក់ដៃ", "របួសធ្ងន់", "broken leg", "broken arm", "badly hurt"]
+  },
+  {
+    id: "FIRE-002",
+    category: "Medical",
+    intent: "Traffic Collision",
+    severity: "CRITICAL",
+    khmer: "បុកឡាន",
+    transliteration: "Bok lan",
+    english: "Car crash / Traffic accident!",
+    action_hotline: "119",
+    action_agency: "SAMU Emergency Ambulance (119)",
+    keywords: ["បុកឡាន", "បុកម៉ូតូ", "បុកកង់បី", "គ្រោះថ្នាក់ចរាចរណ៍", "bok lan", "car crash", "collision", "traffic accident"]
+  },
+  {
+    id: "FIRE-003",
+    category: "Medical",
+    intent: "Vehicle Rollover",
+    severity: "CRITICAL",
+    khmer: "ក្រឡាប់ឡាន",
+    transliteration: "Krolap lan",
+    english: "Vehicle rolled over / trapped!",
+    action_hotline: "119",
+    action_agency: "SAMU Emergency Ambulance (119)",
+    keywords: ["ក្រឡាប់", "krolap lan", "rollover", "overturned"]
+  },
+
+  // ---------------- Fire & Rescue (118)
+  {
+    id: "FIRE-001",
+    category: "Fire/Accident",
+    intent: "Fire Outbreak",
+    severity: "CRITICAL",
+    khmer: "ភ្លើងឆេះ",
+    transliteration: "Phleung cheh",
+    english: "Fire burning!",
+    action_hotline: "118",
+    action_agency: "Fire & Rescue (118)",
+    keywords: ["ភ្លើងឆេះ", "ឆេះ", "ពន្លត់ភ្លើង", "ក្នុងភ្លើង", "ហៅឡានទឹក", "១១៨", "phleung cheh", "fire", "burning"]
+  },
+  {
+    id: "FIRE-004",
+    category: "Fire/Accident",
+    intent: "Explosion",
+    severity: "CRITICAL",
+    khmer: "ផ្ទុះ",
+    transliteration: "Phtuh",
+    english: "Explosion!",
+    action_hotline: "118",
+    action_agency: "Fire & Rescue (118)",
+    keywords: ["ផ្ទុះ", "phtuh", "explosion", "explode", "blast"]
+  },
+  {
+    id: "FIRE-005",
+    category: "Fire/Accident",
+    intent: "Gas Leak / Smoke",
+    severity: "CRITICAL",
+    khmer: "ធ្លាយហ្គាស",
+    transliteration: "Thleay gas",
+    english: "Gas leak / Heavy smoke!",
+    action_hotline: "118",
+    action_agency: "Fire & Rescue (118)",
+    keywords: ["ធ្លាយហ្គាស", "ក្លិនហ្គាស", "ធុងហ្គាស", "ផ្សែង", "ថប់ដង្ហើម", "gas leak", "smoke"]
+  },
+  {
+    id: "FIRE-006",
+    category: "Fire/Accident",
+    intent: "Electrical Fire",
+    severity: "CRITICAL",
+    khmer: "ឆ្លងចរន្តអគ្គិសនី",
+    transliteration: "Chhlong chorantr",
+    english: "Electrical short circuit / electrocution!",
+    action_hotline: "118",
+    action_agency: "Fire & Rescue (118)",
+    keywords: ["ឆ្លងចរន្ត", "ចរន្តអគ្គិសនី", "short circuit", "electrocuted"]
   }
 ];
+
+/**
+ * Everyday transit phrases that contain emergency-looking words. They are blanked out of the
+ * sentence BEFORE matching, so "ពូជួយបត់ស្តាំ" (please turn right) or "ភ្លើងស្តុប" (traffic light)
+ * never raise an alarm, while a real emergency phrase elsewhere in the same sentence still does.
+ */
+export const SAFE_PHRASES: string[] = [
+  "ជួយបត់", "ជួយលើក", "ជួយទម្លាក់",
+  "ភ្លើងស្តុប", "ប៉ុស្តិ៍ប៉ូលីស",
+  "ចាក់ហ្គាស", "ចាក់សាំង",
+  "ឈប់ត្រង់នេះ", "ឈប់មុខ", "ឈប់នៅ",
+  "គិតលុយ", "ABA"
+];
+
+/** When several entries match, the more specific emergency service wins. */
+const HOTLINE_PRIORITY: Record<string, number> = { "118": 3, "119": 2, "117": 1 };
 
 export function createInstantSpeechEmergencyEntry(detectedWord: string): EmergencyEntry {
   return {
@@ -272,62 +419,89 @@ export interface MatchResult {
   matchedText: string;
 }
 
+interface Hit {
+  entry: EmergencyEntry;
+  term: string;
+  start: number;
+  end: number;
+  matchType: MatchResult['matchType'];
+}
+
+const isLatin = (s: string) => /^[\x00-\x7F]+$/.test(s);
+const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** Fold common Khmer spelling variants so speech-to-text output matches the database. */
+function foldKhmerVariants(text: string): string {
+  return text.normalize('NFC').replace(/ឲ្យ|អោយ/g, 'ឱ្យ');
+}
+
 export function matchEmergencyIntent(
   rawText: string,
   database: EmergencyEntry[] = DEFAULT_DATABASE
 ): MatchResult | null {
   if (!rawText || !rawText.trim()) return null;
-  const normalized = normalizeText(rawText);
-  const compactNormalized = normalized.replace(/\s+/g, '');
 
+  // Latin text keeps its spaces (whole-word matching); Khmer is matched without spaces
+  // because Khmer is written without word boundaries.
+  const normalized = foldKhmerVariants(normalizeText(rawText));
+  let compact = normalized.replace(/\s+/g, '');
+
+  // Change 2: blank out everyday phrases before matching.
+  for (const safe of SAFE_PHRASES) {
+    const s = foldKhmerVariants(normalizeText(safe)).replace(/\s+/g, '');
+    if (s) compact = compact.split(s).join('|');
+  }
+  let latinText = normalized;
+  for (const safe of SAFE_PHRASES.filter(isLatin)) {
+    latinText = latinText.replace(new RegExp(`\\b${escapeRegExp(normalizeText(safe))}\\b`, 'g'), ' ');
+  }
+
+  // Change 3: collect EVERY match instead of returning the first one.
+  const hits: Hit[] = [];
   for (const entry of database) {
-    const khmerClean = normalizeText(entry.khmer);
-    const compactKhmer = khmerClean.replace(/\s+/g, '');
+    const terms = new Map<string, MatchResult['matchType']>();
+    terms.set(entry.khmer, 'KHMER_EXACT');
+    if (entry.transliteration) terms.set(entry.transliteration, 'TRANSLITERATION');
+    for (const kw of entry.keywords || []) if (!terms.has(kw)) terms.set(kw, 'KEYWORD');
 
-    // 1. Direct Khmer check
-    if (
-      normalized.includes(khmerClean) ||
-      compactNormalized.includes(compactKhmer) ||
-      rawText.includes(entry.khmer)
-    ) {
-      return {
-        matchedEntry: entry,
-        confidence: 0.98,
-        matchType: 'KHMER_EXACT',
-        matchedText: entry.khmer
-      };
-    }
-
-    // 2. Transliteration check
-    if (entry.transliteration) {
-      const transClean = normalizeText(entry.transliteration);
-      if (normalized.includes(transClean)) {
-        return {
-          matchedEntry: entry,
-          confidence: 0.90,
-          matchType: 'TRANSLITERATION',
-          matchedText: entry.transliteration
-        };
-      }
-    }
-
-    // 3. Keywords check
-    if (Array.isArray(entry.keywords)) {
-      for (const kw of entry.keywords) {
-        const kwClean = normalizeText(kw);
-        if (normalized.includes(kwClean) || compactNormalized.includes(kwClean.replace(/\s+/g, ''))) {
-          return {
-            matchedEntry: entry,
-            confidence: 0.85,
-            matchType: 'KEYWORD',
-            matchedText: kw
-          };
+    for (const [term, matchType] of terms) {
+      const clean = foldKhmerVariants(normalizeText(term));
+      if (!clean) continue;
+      if (isLatin(clean)) {
+        // Whole-word match so "help" doesn't fire inside other words.
+        if (new RegExp(`\\b${escapeRegExp(clean)}\\b`).test(latinText)) {
+          hits.push({ entry, term, start: -1, end: -1, matchType });
+        }
+      } else {
+        const needle = clean.replace(/\s+/g, '');
+        for (let i = compact.indexOf(needle); i !== -1; i = compact.indexOf(needle, i + 1)) {
+          hits.push({ entry, term, start: i, end: i + needle.length, matchType });
         }
       }
     }
   }
+  if (hits.length === 0) return null;
 
-  return null;
+  // Change 4: a word inside a longer matched word doesn't count on its own
+  // (e.g. ភ្លើង inside កាំភ្លើង "gun").
+  const khmerHits = hits.filter(h => h.start >= 0);
+  const kept = hits.filter(h =>
+    h.start < 0 ||
+    !khmerHits.some(o => o !== h && o.start <= h.start && o.end >= h.end && (o.end - o.start) > (h.end - h.start))
+  );
+
+  // Change 3 (cont.): specific emergencies beat generic cries like ជួយផង; among specific
+  // matches the more specialised service wins (Fire 118 > Ambulance 119 > Police 117).
+  const specific = kept.filter(h => !h.entry.generic);
+  const pool = specific.length > 0 ? specific : kept;
+  pool.sort((a, b) =>
+    (HOTLINE_PRIORITY[b.entry.action_hotline] ?? 0) - (HOTLINE_PRIORITY[a.entry.action_hotline] ?? 0) ||
+    (b.end - b.start) - (a.end - a.start)
+  );
+  const best = pool[0];
+
+  const confidence = best.matchType === 'KHMER_EXACT' ? 0.98 : best.matchType === 'TRANSLITERATION' ? 0.90 : 0.85;
+  return { matchedEntry: best.entry, confidence, matchType: best.matchType, matchedText: best.term };
 }
 
 /**
