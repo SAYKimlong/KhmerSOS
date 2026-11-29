@@ -54,7 +54,7 @@ ap.add_argument("--model-dir", default="", help="where trained experiment models
 ap.add_argument("--lr", type=float, default=0, help="0 = method default")
 ap.add_argument("--replay-n", type=int, default=1000, help="lora_replay: FLEURS train clips mixed into training")
 ap.add_argument("--final", action="store_true",
-                help="train the APP model on all 75 sentences (no held-out test); saves the adapter to finetune/app_model/")
+                help="train the APP model on all 75 sentences (no held-out test); saves the adapter to finetune/app_model/ (app_model_seanghay/ for Seanghay)")
 ap.add_argument("--fleurs-only", action="store_true",
                 help="load the already-trained model and only run the FLEURS forgetting check")
 args = ap.parse_args()
@@ -238,7 +238,7 @@ elif args.method != "base":
     trainer.train()
     train_info["train_minutes"] = round((time.time() - t0) / 60, 1)
     train_info["log_history"] = trainer.state.log_history
-    save_dir = ROOT / "finetune" / "app_model" if args.final else Path(args.model_dir) / f"model_{args.method}"
+    save_dir = ROOT / "finetune" / ("app_model" + (f"_{TAG}" if TAG else "")) if args.final else Path(args.model_dir) / f"model_{args.method}"
     model.save_pretrained(str(save_dir))
     train_info["saved_size_mb"] = round(sum(f.stat().st_size for f in save_dir.rglob("*") if f.is_file()) / 1e6, 1)
     model.config.use_cache = True
