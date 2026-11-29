@@ -172,15 +172,29 @@ export default function App() {
     soundEnabledRef.current = soundEnabled;
   }, [soundEnabled]);
 
-  // Look for the model server when the app opens; use the browser engine if it is not running
+  // Keep checking for the model server (every 4 s). Our model stays the preferred engine unless the user
+  // picks "Browser": if the server starts after the page was opened, the app switches to it automatically.
+  const preferBrowserRef = useRef<boolean>(false);
   useEffect(() => {
-    checkModelServer().then(info => {
-      setModelServer(info);
-      if (!info.ok) {
-        speechEngineRef.current = 'browser';
-        setSpeechEngine('browser');
+    let alive = true;
+    const poll = async () => {
+      const info = await checkModelServer();
+      if (!alive) return;
+      setModelServer(prev => (prev.ok === info.ok && prev.device === info.device ? prev : info));
+      if (info.ok && !preferBrowserRef.current && speechEngineRef.current === 'browser') {
+        setModelError(null);
+        speechEngineRef.current = 'model';
+        setSpeechEngine('model');
+        if (appStateRef.current === 'LISTENING' && audioContextRef.current) {
+          try { recognitionRef.current?.stop(); } catch (_) { }
+          recognitionRef.current = null;
+          startModelEngine();
+        }
       }
-    });
+    };
+    poll();
+    const timer = setInterval(poll, 4000);
+    return () => { alive = false; clearInterval(timer); };
   }, []);
 
   useEffect(() => {
@@ -422,6 +436,8 @@ export default function App() {
         return;
       }
     }
+    preferBrowserRef.current = engine === 'browser';
+    setModelError(null);
     speechEngineRef.current = engine;
     setSpeechEngine(engine);
     if (appStateRef.current === 'LISTENING') {
@@ -488,7 +504,7 @@ export default function App() {
         setModelServer(info);
         if (info.ok && micOk && startModelEngine()) return;
         // Model server not running: fall back to the browser's speech recognition
-        setModelError('Model server not running, so the browser speech recognition is used. Start it with: python server/asr_server.py');
+        setModelError('Model server not running: using the browser speech recognition for now (Chrome/Edge only, not Brave). Start the server with: python server/asr_server.py and the app will switch to it automatically.');
         speechEngineRef.current = 'browser';
         setSpeechEngine('browser');
       }
