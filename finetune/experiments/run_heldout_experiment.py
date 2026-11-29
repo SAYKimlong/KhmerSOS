@@ -53,6 +53,11 @@ ap.add_argument("--lr", type=float, default=0, help="0 = method default")
 ap.add_argument("--replay-n", type=int, default=1000, help="lora_replay: FLEURS train clips mixed into training")
 ap.add_argument("--final", action="store_true",
                 help="train the APP model on all 75 sentences (no held-out test); saves the adapter to finetune/app_model/ (app_model_seanghay/ for Seanghay)")
+ap.add_argument("--train-only", action="store_true",
+                help="train and save the model, then stop (test it afterwards with --eval-only in a fresh process, "
+                     "which avoids running out of GPU memory with big models such as Seanghay)")
+ap.add_argument("--eval-only", action="store_true",
+                help="load the already-trained model and run all tests (held-out + FLEURS) in a fresh process")
 ap.add_argument("--fleurs-only", action="store_true",
                 help="load the already-trained model and only run the FLEURS forgetting check")
 args = ap.parse_args()
@@ -183,7 +188,7 @@ class Collator:
 
 # ---------------------------------------------------------------- training
 train_info = {"trainable_params": 0, "total_params": sum(p.numel() for p in model.parameters()), "train_minutes": 0.0}
-if args.fleurs_only and args.method != "base":
+if (args.fleurs_only or args.eval_only) and args.method != "base":
     from peft import PeftModel
     model = PeftModel.from_pretrained(model, str(Path(args.model_dir) / f"model_{args.method}"))
 elif args.method != "base":
@@ -229,6 +234,10 @@ elif args.method != "base":
     model.save_pretrained(str(save_dir))
     train_info["saved_size_mb"] = round(sum(f.stat().st_size for f in save_dir.rglob("*") if f.is_file()) / 1e6, 1)
     model.config.use_cache = True
+    if args.train_only:
+        json.dump(train_info, open(OUT / f"training_{args.method}.json", "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+        print(f"saved model to {save_dir}; test it with --eval-only", flush=True)
+        sys.exit(0)
 
 
 # ---------------------------------------------------------------- evaluation
@@ -291,6 +300,9 @@ if args.fleurs_only:
     result["fleurs"] = fleurs
     train_info = result.get("training", {})
 else:
+    if args.eval_only:
+        saved_info = OUT / f"training_{args.method}.json"
+        train_info = json.load(open(saved_info, encoding="utf-8")) if saved_info.exists() else {"note": "tested from the saved model with --eval-only"}
     result = {"method": args.method, "model_id": MODEL_ID, "device": DEVICE, "train_sentences": len({r['text'] for r in train_recs}),
               "train_clips": len(train_recs), "heldout": heldout, "fleurs": fleurs, "training": train_info}
 json.dump(result, open(metrics_path, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
