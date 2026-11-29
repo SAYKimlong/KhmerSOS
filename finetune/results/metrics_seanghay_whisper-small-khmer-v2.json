@@ -1,0 +1,39 @@
+{
+  "model_id": "seanghay/whisper-small-khmer-v2",
+  "model_tag": "seanghay_whisper-small-khmer-v2",
+  "device": "cuda",
+  "train_samples": 3060,
+  "val_samples": 549,
+  "before_val": {
+    "cer_overall": 35.22,
+    "wer_overall": 410.8,
+    "exact_match_pct": 0.0,
+    "cer_female": 35.43,
+    "cer_male": 35.05,
+    "cer_clean": 32.54,
+    "cer_noisy": 40.89,
+    "sos_precision_pct": 88.66,
+    "sos_recall_pct": 86.0,
+    "sos_f1_pct": 87.31,
+    "hotline_routing_acc_pct": 64.17,
+    "avg_latency_ms": 3551.2,
+    "rtf": 1.542
+  },
+  "after_val": {
+    "cer_overall": 0.47,
+    "wer_overall": 3.76,
+    "exact_match_pct": 95.0,
+    "cer_female": 0.59,
+    "cer_male": 0.36,
+    "cer_clean": 0.52,
+    "cer_noisy": 0.34,
+    "sos_precision_pct": 98.98,
+    "sos_recall_pct": 97.0,
+    "sos_f1_pct": 97.98,
+    "hotline_routing_acc_pct": 81.67,
+    "avg_latency_ms": 4391.3,
+    "rtf": 1.907
+  },
+  "before_real": null,
+  "after_real": null
+}
