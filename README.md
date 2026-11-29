@@ -45,6 +45,7 @@ The app captures live audio from the passenger's microphone, monitors for spoken
 │   ├── main.tsx                   # React DOM root
 │   ├── App.tsx                    # App state: mic, speech recognition, GPS, countdown, dispatch
 │   ├── sos-engine.ts              # Khmer emergency phrase database, text normalizer, intent matcher, alarm
+│   ├── whisper-engine.ts          # Voice detection + sends spoken phrases to our model server
 │   ├── types.ts                   # Shared TypeScript types
 │   ├── index.css                  # Tailwind CSS, Leaflet map, and pulse animations
 │   └── components/
@@ -52,6 +53,8 @@ The app captures live audio from the passenger's microphone, monitors for spoken
 │       ├── PassengerShieldView.tsx  # Layout 1: minimalist mobile-first view
 │       ├── CommandCenterView.tsx    # Layout 2: segmented-tab dashboard
 │       └── TransitHudView.tsx       # Layout 3: interactive map HUD
+├── server/
+│   └── asr_server.py              # Runs our fine-tuned Whisper model for the app (port 8765)
 ├── public/
 │   └── database.json              # Static Khmer emergency keyword & hotline database
 ├── finetune/                      # Whisper LoRA fine-tuning (speech-to-text model)
@@ -62,6 +65,8 @@ The app captures live audio from the passenger's microphone, monitors for spoken
 │   ├── structure_training_data.py # Builds the train/val/test JSONL manifests
 │   ├── generate_voxpocket_*.ipynb # VoxPocket TTS dataset generation (Colab)
 │   ├── test_voxpocket.py          # VoxPocket voice/emotion test script
+│   ├── app_model/                 # Final LoRA + replay adapter used by the app (8.7 MB)
+│   ├── experiments/               # Held-out split, LoRA vs full, FLEURS forgetting check, replay fix
 │   ├── results/                   # Metrics JSON + charts for each trained model
 │   └── archive/                   # Superseded scripts and notebooks (kept for history)
 ├── Report/                        # Course progress report
@@ -108,6 +113,19 @@ Start the local development server:
 npm run dev
 ```
 The server will start at `http://localhost:3000`.
+
+### 3b. Use our fine-tuned Khmer speech model (recommended)
+By default the app uses our own Whisper model (`sengtha/whisper-base-khmer` + our LoRA + replay adapter in
+`finetune/app_model/`), which works in every browser, including Brave. Start the model server in a second terminal:
+```bash
+pip install torch transformers==4.57.6 peft==0.17.1 numpy
+python server/asr_server.py
+```
+Then open the app and press START. The bar under the navigation shows **Speech engine: KhmerSOS model ● server online**.
+- The app detects when you start and stop speaking, sends that phrase to the server, and runs the SOS matcher on the Khmer text.
+- If the server is not running, the app falls back to the browser's speech recognition (Chrome/Edge only).
+- You can switch engines at any time with the **KhmerSOS model / Browser** buttons.
+- The first start downloads the base model from Hugging Face (~290 MB).
 
 ### 4. Production Build
 To create a production-optimized build:

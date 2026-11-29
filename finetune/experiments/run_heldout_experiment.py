@@ -53,6 +53,8 @@ ap.add_argument("--max-steps", type=int, default=-1, help="for smoke tests only"
 ap.add_argument("--model-dir", default="", help="where trained experiment models are saved (default: ../experiment_models)")
 ap.add_argument("--lr", type=float, default=0, help="0 = method default")
 ap.add_argument("--replay-n", type=int, default=1000, help="lora_replay: FLEURS train clips mixed into training")
+ap.add_argument("--final", action="store_true",
+                help="train the APP model on all 75 sentences (no held-out test); saves the adapter to finetune/app_model/")
 ap.add_argument("--fleurs-only", action="store_true",
                 help="load the already-trained model and only run the FLEURS forgetting check")
 args = ap.parse_args()
@@ -135,6 +137,9 @@ if not (DATA / "train_split.jsonl").exists() or not (DATA / "heldout_split.jsonl
 train_recs, held_recs = load("train_split.jsonl"), load("heldout_split.jsonl")
 print(f"split: {len(train_recs)} train clips / {len(held_recs)} held-out clips", flush=True)
 assert not ({r["text"] for r in train_recs} & {r["text"] for r in held_recs}), "sentence leak!"
+if args.final:
+    # App model: learn from every sentence. Nothing is held out, so only the FLEURS check is run.
+    train_recs, held_recs = load("train.jsonl") + load("val.jsonl"), []
 if args.heldout_n:
     held_recs = held_recs[:args.heldout_n]
 
@@ -225,15 +230,15 @@ elif args.method != "base":
         gradient_checkpointing_kwargs={"use_reentrant": False},  # required for full fine-tuning of Whisper
         # Held-out LOSS is logged every 100 steps only to draw an over-fitting curve. It is NOT used to pick
         # a checkpoint (no early stopping / best-model selection), so the held-out test stays untouched.
-        eval_strategy="steps", eval_steps=100, prediction_loss_only=True, save_strategy="no",
+        eval_strategy="no" if args.final else "steps", eval_steps=100, prediction_loss_only=True, save_strategy="no",
         logging_steps=25, remove_unused_columns=False, report_to=["none"], seed=42)
-    trainer = Seq2SeqTrainer(model=model, args=targs, train_dataset=LazyDS(train_recs, replay), eval_dataset=LazyDS(held_recs),
+    trainer = Seq2SeqTrainer(model=model, args=targs, train_dataset=LazyDS(train_recs, replay), eval_dataset=None if args.final else LazyDS(held_recs),
                              data_collator=Collator(processor), processing_class=fe)
     t0 = time.time()
     trainer.train()
     train_info["train_minutes"] = round((time.time() - t0) / 60, 1)
     train_info["log_history"] = trainer.state.log_history
-    save_dir = Path(args.model_dir) / f"model_{args.method}"
+    save_dir = ROOT / "finetune" / "app_model" if args.final else Path(args.model_dir) / f"model_{args.method}"
     model.save_pretrained(str(save_dir))
     train_info["saved_size_mb"] = round(sum(f.stat().st_size for f in save_dir.rglob("*") if f.is_file()) / 1e6, 1)
     model.config.use_cache = True
@@ -263,13 +268,13 @@ def cer(rs): return round(100 * jiwer.cer([x["reference"] for x in rs], [x["text
 def wer(rs): return round(100 * jiwer.wer([x["reference"] for x in rs], [x["text"] for x in rs]), 2) if rs else None
 
 
-heldout = {"clips": len(rows), "sentences": len({x["reference"] for x in rows}), "cer": cer(rows), "wer": wer(rows),
+heldout = None if not rows else {"clips": len(rows), "sentences": len({x["reference"] for x in rows}), "cer": cer(rows), "wer": wer(rows),
            "exact_match_pct": round(100 * np.mean([x["reference"] == x["text"] for x in rows]), 2),
            "cer_clean": cer([x for x in rows if not x["noisy"]]), "cer_noisy": cer([x for x in rows if x["noisy"]]),
            "cer_female": cer([x for x in rows if x["gender"] == "female"]), "cer_male": cer([x for x in rows if x["gender"] == "male"]),
            "cer_by_category": {c: cer([x for x in rows if x["category"] == c]) for c in sorted({x["category"] for x in rows})},
            "avg_latency_ms": round(1000 * held_secs / max(len(rows), 1), 1)}
-if not args.fleurs_only:
+if rows:
     with open(OUT / f"predictions_{args.method}.jsonl", "w", encoding="utf-8") as f:
         for x in rows:
             f.write(json.dumps(x, ensure_ascii=False) + "\n")
@@ -292,7 +297,7 @@ if (fdir / "test.tsv").exists():
 else:
     print(f"FLEURS not found in {fdir} - skipping forgetting check", flush=True)
 
-metrics_path = OUT / f"metrics_{args.method}.json"
+metrics_path = OUT / ("metrics_app_model.json" if args.final else f"metrics_{args.method}.json")
 if args.fleurs_only:
     # Only add the FLEURS result to the metrics already produced by the training run.
     result = json.load(open(metrics_path, encoding="utf-8"))

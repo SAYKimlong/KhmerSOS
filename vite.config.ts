@@ -17,6 +17,13 @@ export default defineConfig(() => {
       hmr: process.env.DISABLE_HMR !== 'true',
       // Disable file watching when DISABLE_HMR is true to save CPU during agent edits.
       watch: process.env.DISABLE_HMR === 'true' ? null : {},
+      // Our fine-tuned Whisper model runs in server/asr_server.py; the app reaches it at /asr/...
+      proxy: {
+        '/asr': {
+          target: 'http://127.0.0.1:8765',
+          rewrite: (p: string) => p.replace(/^\/asr/, ''),
+        },
+      },
     },
   };
 });

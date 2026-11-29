@@ -60,6 +60,7 @@ import {
   LayoutVariant,
   SharedViewProps
 } from './types.ts';
+import { WhisperStream, checkModelServer, ModelEngineState, ModelServerInfo } from './whisper-engine.ts';
 import { NavigationBar } from './components/NavigationBar.tsx';
 import { PassengerShieldView } from './components/PassengerShieldView.tsx';
 import { CommandCenterView } from './components/CommandCenterView.tsx';
@@ -118,6 +119,16 @@ export default function App() {
   const [rollingBuffer, setRollingBuffer] = useState<RollingBufferItem[]>([]);
   const [audioLevel, setAudioLevel] = useState<number>(0);
 
+  // Speech engine: 'model' = our fine-tuned Whisper (server/asr_server.py), 'browser' = Web Speech API
+  const [speechEngine, setSpeechEngine] = useState<'model' | 'browser'>('model');
+  const speechEngineRef = useRef<'model' | 'browser'>('model');
+  const [modelServer, setModelServer] = useState<ModelServerInfo>({ ok: false });
+  const [modelState, setModelState] = useState<ModelEngineState | null>(null);
+  const [modelError, setModelError] = useState<string | null>(null);
+  const [modelLatencyMs, setModelLatencyMs] = useState<number | null>(null);
+  const whisperRef = useRef<WhisperStream | null>(null);
+  const audioSourceRef = useRef<MediaStreamAudioSourceNode | null>(null);
+
   // Emergency & Countdown state
   const [currentEmergency, setCurrentEmergency] = useState<{
     entry: EmergencyEntry;
@@ -161,9 +172,20 @@ export default function App() {
     soundEnabledRef.current = soundEnabled;
   }, [soundEnabled]);
 
+  // Look for the model server when the app opens; use the browser engine if it is not running
+  useEffect(() => {
+    checkModelServer().then(info => {
+      setModelServer(info);
+      if (!info.ok) {
+        speechEngineRef.current = 'browser';
+        setSpeechEngine('browser');
+      }
+    });
+  }, []);
+
   useEffect(() => {
     speechLangRef.current = speechLang;
-    if (appStateRef.current === 'LISTENING' && recognitionRef.current) {
+    if (appStateRef.current === 'LISTENING' && recognitionRef.current && speechEngineRef.current === 'browser') {
       try {
         recognitionRef.current.stop();
       } catch (_) { }
@@ -293,6 +315,7 @@ export default function App() {
         const audioCtx = new AudioCtx();
         audioContextRef.current = audioCtx;
         const source = audioCtx.createMediaStreamSource(stream);
+        audioSourceRef.current = source;
         const analyser = audioCtx.createAnalyser();
         analyser.fftSize = 64;
         source.connect(analyser);
@@ -363,6 +386,57 @@ export default function App() {
     }
   };
 
+  // 5b. Our fine-tuned Whisper model: phrases go to server/asr_server.py, text comes back
+  const startModelEngine = (): boolean => {
+    if (!audioContextRef.current || !audioSourceRef.current) return false;
+    whisperRef.current?.stop();
+    setModelError(null);
+    const stream = new WhisperStream(
+      audioContextRef.current,
+      audioSourceRef.current,
+      (text, ms) => {
+        setModelLatencyMs(ms);
+        processTranscriptInput(text);
+      },
+      state => setModelState(state),
+      message => setModelError(message)
+    );
+    stream.start();
+    whisperRef.current = stream;
+    return true;
+  };
+
+  const stopModelEngine = () => {
+    whisperRef.current?.stop();
+    whisperRef.current = null;
+    setModelState(null);
+  };
+
+  // Switch between our model and the browser's speech recognition
+  const chooseSpeechEngine = async (engine: 'model' | 'browser') => {
+    if (engine === 'model') {
+      const info = await checkModelServer();
+      setModelServer(info);
+      if (!info.ok) {
+        setModelError('Model server is not running. Start it with: python server/asr_server.py');
+        return;
+      }
+    }
+    speechEngineRef.current = engine;
+    setSpeechEngine(engine);
+    if (appStateRef.current === 'LISTENING') {
+      // restart listening with the chosen engine
+      if (engine === 'model') {
+        try { recognitionRef.current?.stop(); } catch (_) { }
+        recognitionRef.current = null;
+        startModelEngine();
+      } else {
+        stopModelEngine();
+        startSpeechEngine();
+      }
+    }
+  };
+
   // Stop everything
   const stopAllAudio = () => {
     if (countdownTimerRef.current) {
@@ -370,6 +444,8 @@ export default function App() {
       countdownTimerRef.current = null;
     }
     alarmPlayerRef.current.stopAlarm();
+    stopModelEngine();
+    audioSourceRef.current = null;
 
     if (recognitionRef.current) {
       try {
@@ -406,7 +482,16 @@ export default function App() {
       stopAllAudio();
     } else {
       updateAppState('LISTENING');
-      await startAudioCapture();
+      const micOk = await startAudioCapture();
+      if (speechEngineRef.current === 'model') {
+        const info = await checkModelServer();
+        setModelServer(info);
+        if (info.ok && micOk && startModelEngine()) return;
+        // Model server not running: fall back to the browser's speech recognition
+        setModelError('Model server not running, so the browser speech recognition is used. Start it with: python server/asr_server.py');
+        speechEngineRef.current = 'browser';
+        setSpeechEngine('browser');
+      }
       startSpeechEngine();
     }
   };
@@ -528,6 +613,7 @@ export default function App() {
   };
 
   const resetApp = () => {
+    stopModelEngine();
     setDispatchedAlert(null);
     setCurrentEmergency(null);
     setRollingBuffer([]);
@@ -629,6 +715,45 @@ export default function App() {
         location={location}
         isDarkMode={isDarkMode}
       />
+
+      {/* Speech engine bar: our fine-tuned model vs. the browser's speech recognition */}
+      <div className="px-4 py-2 border-b border-slate-800 bg-slate-950/80 text-xs flex flex-wrap items-center gap-x-3 gap-y-1">
+        <span className="text-slate-400">Speech engine:</span>
+        <div className="inline-flex rounded-lg border border-slate-700 overflow-hidden">
+          <button
+            onClick={() => chooseSpeechEngine('model')}
+            className={`px-2.5 py-1 ${speechEngine === 'model' ? 'bg-emerald-600 text-white' : 'text-slate-300 hover:bg-slate-800'}`}
+            title="Our Whisper model fine-tuned with LoRA + replay (runs in server/asr_server.py)"
+          >
+            KhmerSOS model
+          </button>
+          <button
+            onClick={() => chooseSpeechEngine('browser')}
+            className={`px-2.5 py-1 ${speechEngine === 'browser' ? 'bg-sky-600 text-white' : 'text-slate-300 hover:bg-slate-800'}`}
+            title="The browser's built-in Web Speech API (Google; not available in Brave)"
+          >
+            Browser
+          </button>
+        </div>
+        {speechEngine === 'model' ? (
+          <span className="text-slate-400">
+            <span className={modelServer.ok ? 'text-emerald-400' : 'text-amber-400'}>
+              {modelServer.ok ? `● server online (${modelServer.device})` : '● server offline'}
+            </span>
+            {appState === 'LISTENING' && modelState && (
+              <span className="ml-2">
+                {modelState === 'waiting' && 'listening…'}
+                {modelState === 'hearing' && <span className="text-emerald-300">hearing speech…</span>}
+                {modelState === 'transcribing' && <span className="text-sky-300">transcribing…</span>}
+              </span>
+            )}
+            {modelLatencyMs !== null && <span className="ml-2">last phrase: {modelLatencyMs} ms</span>}
+          </span>
+        ) : (
+          <span className="text-slate-500">Web Speech API ({speechLang})</span>
+        )}
+        {modelError && <span className="text-amber-400 w-full sm:w-auto">{modelError}</span>}
+      </div>
 
       {/* Render Active Layout View */}
       <div className="flex-1">

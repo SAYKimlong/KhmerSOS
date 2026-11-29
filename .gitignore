@@ -26,3 +26,8 @@ finetune/runs/
 *.safetensors
 *.bin
 *.pt
+
+# Exception: the final app model's LoRA adapter (8.7 MB) is shared so the app works without training
+!finetune/app_model/
+!finetune/app_model/*.safetensors
+finetune/app_model/checkpoint-*/
