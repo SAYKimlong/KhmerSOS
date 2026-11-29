@@ -1,9 +1,11 @@
 """Download the Khmer part of Google FLEURS (general Khmer speech) for the forgetting check and the replay fix.
 
 Run from the KhmerSOS folder:   python finetune/experiments/download_fleurs.py
+Only the test part (enough for base / lora / full):   python finetune/experiments/download_fleurs.py --only test
 Saves to ../external/fleurs_km/  (outside the repo):  test.tsv + test/*.wav  and  train.tsv + train/*.wav
 Size: about 0.6 GB (test) + 1.7 GB (train). Safe to re-run; finished parts are skipped.
 """
+import argparse
 import shutil
 import tarfile
 import time
@@ -14,7 +16,11 @@ from huggingface_hub import hf_hub_download
 DEST = Path(__file__).resolve().parents[2].parent / "external" / "fleurs_km"
 DEST.mkdir(parents=True, exist_ok=True)
 
-for split in ("test", "train"):
+ap = argparse.ArgumentParser()
+ap.add_argument("--only", choices=["test", "train"], help="download one part only (train is needed only for lora_replay)")
+args = ap.parse_args()
+
+for split in [args.only] if args.only else ["test", "train"]:
     out = DEST / split
     if (DEST / f"{split}.tsv").exists() and out.exists() and any(out.glob("*.wav")):
         print(f"{split}: already downloaded")

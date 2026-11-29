@@ -35,9 +35,10 @@ adapters work, and results would not be comparable.
 `Data/sos_voice/train.jsonl`, `val.jsonl`, `audio/`, `audio_noisy/`.
 The 60/15 split is rebuilt automatically from `heldout_split_info.json`, so it is identical to the Sengtha runs.
 
-**FLEURS (general Khmer, about 2.3 GB, downloads to `../external/fleurs_km/`):**
+**FLEURS (general Khmer speech, downloads to `../external/fleurs_km/`):**
 ```bash
-python finetune/experiments/download_fleurs.py
+python finetune/experiments/download_fleurs.py --only test   # ~0.6 GB, enough for base / lora / full
+python finetune/experiments/download_fleurs.py               # test + train, ~2.3 GB, needed for lora_replay
 ```
 
 ## 2. Run the experiments (one at a time, in this order)
