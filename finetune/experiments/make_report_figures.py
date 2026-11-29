@@ -180,7 +180,7 @@ def comparison():
     fig, axes = plt.subplots(1, 3, figsize=(13, 4.6))
     for ax, (title, better, ymax, f) in zip(axes, panels):
         bar_panel(ax, [(lab, col, get(m, f)) for m, lab, col in METHODS], title, None, ymax, better)
-    fig.suptitle("Base vs. LoRA vs. full fine-tuning (all trained on the same 60 sentences)", x=0.01, ha="left",
+    fig.suptitle("Base vs. LoRA vs. full fine-tuning vs. LoRA + replay fix (all trained on the same 60 emergency sentences)", x=0.01, ha="left",
                  fontsize=12, fontweight="bold", color=INK)
     fig.tight_layout(rect=(0, 0, 1, 0.95))
     fig.savefig(OUT / "fig4_model_comparison.png", dpi=200, bbox_inches="tight")
@@ -189,23 +189,23 @@ def comparison():
 
 # ---------------------------------------------------------------- 5. CER by category
 def by_category():
-    shown = [(m, lab.replace("\n", " "), col) for m, lab, col in METHODS[:3]]
+    shown = [(m, lab.replace("\n", " "), col) for m, lab, col in METHODS if load(m)]
     cats = ["police", "transit_sos", "fire", "ambulance", "hospital", "control"]
     names = ["Police", "Transit SOS", "Fire", "Ambulance", "Hospital", "Normal chat"]
     fig, ax = plt.subplots(figsize=(10, 4.2))
-    w = 0.26
+    w = 0.8 / len(shown)
     for j, (m, lab, col) in enumerate(shown):
         d = load(m)
         vals = [d["heldout"]["cer_by_category"][c] for c in cats]
-        xs = [i + (j - 1) * (w + 0.015) for i in range(len(cats))]
+        xs = [i + (j - (len(shown) - 1) / 2) * (w + 0.01) for i in range(len(cats))]
         ax.bar(xs, vals, w, color=col, edgecolor=SURFACE, linewidth=2, label=lab)
         for x, v in zip(xs, vals):
-            ax.text(x, v + 0.3, f"{v:.0f}", ha="center", fontsize=7.8, color=INK2)
+            ax.text(x, v + 0.3, f"{v:.0f}", ha="center", fontsize=7, color=INK2)
     ax.set_xticks(range(len(cats)), names)
-    style_axis(ax, "CER on unseen sentences (%)", 27)
-    ax.set_title("Error rate by category: police and hospital improve most, ambulance gets worse", loc="left", pad=20)
+    style_axis(ax, "CER on unseen sentences (%)", 28)
+    ax.set_title("Error rate by category on unseen sentences", loc="left", pad=20)
     ax.text(0, 1.0, "Lower is better", transform=ax.transAxes, fontsize=8.5, color=INK2, va="bottom")
-    ax.legend(frameon=False, ncol=3, loc="upper right", fontsize=9)
+    ax.legend(frameon=False, ncol=4, loc="upper right", fontsize=8.5)
     fig.savefig(OUT / "fig5_cer_by_category.png", dpi=200, bbox_inches="tight")
     plt.close(fig)
 
