@@ -1,0 +1,59 @@
+{
+  "method": "base",
+  "model_id": "sengtha/whisper-base-khmer",
+  "device": "cuda",
+  "train_sentences": 60,
+  "train_clips": 2895,
+  "heldout": {
+    "clips": 714,
+    "sentences": 15,
+    "cer": 17.07,
+    "wer": 90.47,
+    "exact_match_pct": 5.04,
+    "cer_clean": 17.8,
+    "cer_noisy": 15.84,
+    "cer_female": 15.7,
+    "cer_male": 18.45,
+    "cer_by_category": {
+      "ambulance": 14.88,
+      "control": 12.04,
+      "fire": 23.55,
+      "hospital": 19.47,
+      "police": 20.05,
+      "transit_sos": 14.41
+    },
+    "avg_latency_ms": 1029
+  },
+  "fleurs": {
+    "utterances": 150,
+    "cer_no_spaces": 26.44,
+    "examples": [
+      {
+        "reference": "មនុស្សមួយចំនួនគិតថាគាត់និយាយត្រូវប៉ុន្តែមនុស្សជាច្រើនជឿថាគាត់និយាយមិនត្រូវទេគាត់ថាប្រព័ន្ធព្រះអាទិត្យធ្វើដំណើរវិលជុំវិញផែនដីរួមទាំងព្រះអាទិត្យនិងផ្កាយដទៃទៀតផងដែរ",
+        "prediction": "មនុស្សមួយចំនួនគិតថាក៏ទៅនិយាយត្រូវប៉ុន្តែមនុស្សជាចាស្រៅជឿថាក៏ទៅអីមន្តរាតិទេឧត្តថាប្រព័ន្ធប្រាក់ទិត្យធ្វើដំណើរវើជាមួយផានដីរួមទាំងប្រាក់ទិតនិងថ្ងៃអត់ទៅទៀតផងដែរ"
+      },
+      {
+        "reference": "សំណើមនៅលើដៃរបស់អ្នកនឹងមានប្រតិកម្មជាមួយនឹងស្រទាប់ខាងក្រៅដែលនឹងអាចដឹងជាមុនបានរួចបង្កើតជាសំបកមួយប្រភេទ",
+        "prediction": "សំណើបនៅលើដែលរបស់អ្នកនឹងមានប្រតិកម្មជាមួយនៅស្រទាប់ខាងក្រៅដែលនឹងអាចដឹងជាមួយបង្កើតជាសម្បកមួយប្រភេទ"
+      },
+      {
+        "reference": "ទីក្រុងនេះក៏ជាមូលដ្ឋានដើម្បីឡើងភ្នំភ្លើងNyiragongoរួមជាមួយនឹងការតាមMountainGorillaដែលមានតម្លៃថោកបំផុតនៅអាហ្វ្រិក",
+        "prediction": "ទីក្រុងនេះក៏ជាមូលដ្ឋានដើម្បីឡើងភ្នំភ្លើងនិរាគាន់គោររួមជាមួយនឹងការតាមmountain-Colaដែលមានតម្លៃថុបំផុតនាអាហ្វេច"
+      }
+    ]
+  },
+  "training": {
+    "trainable_params": 0,
+    "total_params": 72593920,
+    "train_minutes": 0
+  },
+  "app": {
+    "clips": 714,
+    "emergency_clips": 572,
+    "normal_clips": 142,
+    "correct_hotline_pct": 81.2,
+    "false_alarm_pct": 0,
+    "missed_emergency_pct": 23.4,
+    "wrong_hotline_pct": 0
+  }
+}
