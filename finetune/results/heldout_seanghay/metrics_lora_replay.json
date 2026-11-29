@@ -1,0 +1,57 @@
+{
+  "method": "lora_replay",
+  "model_id": "seanghay/whisper-small-khmer-v2",
+  "device": "cuda",
+  "train_sentences": 60,
+  "train_clips": 2895,
+  "heldout": {
+    "clips": 714,
+    "sentences": 15,
+    "cer": 14.12,
+    "wer": 77.26,
+    "exact_match_pct": 10.64,
+    "cer_clean": 14.2,
+    "cer_noisy": 13.99,
+    "cer_female": 12.57,
+    "cer_male": 15.68,
+    "cer_by_category": {
+      "ambulance": 10.3,
+      "control": 5.22,
+      "fire": 18.18,
+      "hospital": 15.5,
+      "police": 19.24,
+      "transit_sos": 16.02
+    },
+    "avg_latency_ms": 5548.7
+  },
+  "fleurs": {
+    "utterances": 150,
+    "cer_no_spaces": 31.76,
+    "examples": [
+      {
+        "reference": "មនុស្សមួយចំនួនគិតថាគាត់និយាយត្រូវប៉ុន្តែមនុស្សជាច្រើនជឿថាគាត់និយាយមិនត្រូវទេគាត់ថាប្រព័ន្ធព្រះអាទិត្យធ្វើដំណើរវិលជុំវិញផែនដីរួមទាំងព្រះអាទិត្យនិងផ្កាយដទៃទៀតផងដែរ",
+        "prediction": "មនុស្សមួចក្នុងគិតថាកុលទ្យាត្រូវប៉ុន្តែមមនុស្សជច្រើសជឿថាកុលទ្រាយទេគាត់ប្រព័ន្ធាតិតធ្វើដំណើរវិលជុំវិនផែនដីរួមទ្ធាងប្រះអ្វិត្យនិងផ្កាយអត្តីទៀតផងដែរ"
+      },
+      {
+        "reference": "សំណើមនៅលើដៃរបស់អ្នកនឹងមានប្រតិកម្មជាមួយនឹងស្រទាប់ខាងក្រៅដែលនឹងអាចដឹងជាមុនបានរួចបង្កើតជាសំបកមួយប្រភេទ",
+        "prediction": "សំណើមនៅលើដែលបស់អ្នកនឹងមានប្រតកម្មជាមួយនិងស្រទាប់ខាងក្រៅដែលនឹងអាចដង់ជើុំបានរួចបង្កើតជាសំបកមួយប្រភេទ"
+      },
+      {
+        "reference": "ទីក្រុងនេះក៏ជាមូលដ្ឋានដើម្បីឡើងភ្នំភ្លើងNyiragongoរួមជាមួយនឹងការតាមMountainGorillaដែលមានតម្លៃថោកបំផុតនៅអាហ្វ្រិក",
+        "prediction": "ទីក្រុងនេះក៏ជាមូលដ្ឋានដើម្បីឡើងភ្នំភ្លើងនៃរ៉ាកូនកូររួមជាមួយនិងការតាម៉ោឆណែនកូរីឡាដែលែងមានតម្លៃថបំផុតនឹងអាហ្រ្វិក"
+      }
+    ]
+  },
+  "training": {
+    "note": "tested from the saved model with --eval-only"
+  },
+  "app": {
+    "clips": 714,
+    "emergency_clips": 572,
+    "normal_clips": 142,
+    "correct_hotline_pct": 80.3,
+    "false_alarm_pct": 0,
+    "missed_emergency_pct": 24.7,
+    "wrong_hotline_pct": 0
+  }
+}
