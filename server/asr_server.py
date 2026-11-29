@@ -22,7 +22,7 @@ from pathlib import Path
 import numpy as np
 import torch
 from peft import PeftModel
-from transformers import WhisperForConditionalGeneration, WhisperProcessor
+from transformers import StoppingCriteria, StoppingCriteriaList, WhisperForConditionalGeneration, WhisperProcessor
 
 ROOT = Path(__file__).resolve().parents[1]
 ap = argparse.ArgumentParser()
@@ -67,8 +67,28 @@ def preprocess(wav: np.ndarray) -> np.ndarray:
     return wav
 
 
+class StopOnLoop(StoppingCriteria):
+    """Stop a sequence once its last tokens repeat the same short pattern 3 times (e.g. "សុំសុំសុំ...").
+    Whisper sometimes loops on unclear real-world audio. We cannot use no_repeat_ngram_size or
+    repetition_penalty: Khmer is split into byte pieces that repeat naturally, and those settings corrupt it."""
+
+    def __call__(self, input_ids, scores, **kwargs):
+        done = torch.zeros(input_ids.shape[0], dtype=torch.bool, device=input_ids.device)
+        for row, seq in enumerate(input_ids.tolist()):
+            for p in range(1, 13):
+                # Khmer letters share byte pieces, so short patterns repeat naturally (e.g. "១១៩").
+                # Only call it a loop when the repeated stretch is long: >= 3 repeats AND >= 15 tokens.
+                reps = max(3, -(-15 // p))
+                if len(seq) >= reps * p + 4 and all(seq[-p:] == seq[-(k + 1) * p:-k * p] for k in range(1, reps)):
+                    done[row] = True
+                    break
+        return done
+
+
 def clean(text: str) -> str:
-    text = unicodedata.normalize("NFC", text).replace("​", "")
+    text = unicodedata.normalize("NFC", text).replace("​", "").replace("�", "")
+    # Collapse anything the loop stopper let through: "ឈប់ឈប់ឈប់" -> "ឈប់"
+    text = re.sub(r"(.{1,20}?)(?:\s*\1){2,}", r"\1", text)
     return re.sub(r"\s+", " ", text).strip()
 
 
@@ -76,7 +96,8 @@ def clean(text: str) -> str:
 def transcribe(wav: np.ndarray) -> str:
     feats = processor.feature_extractor(preprocess(wav), sampling_rate=16000, return_tensors="pt").input_features
     with LOCK:
-        ids = model.generate(feats.to(DEVICE, dtype=DTYPE), num_beams=3, max_new_tokens=96)
+        ids = model.generate(feats.to(DEVICE, dtype=DTYPE), num_beams=3, max_new_tokens=128,
+                             stopping_criteria=StoppingCriteriaList([StopOnLoop()]))
     return clean(processor.tokenizer.decode(ids[0], skip_special_tokens=True))
 
 
